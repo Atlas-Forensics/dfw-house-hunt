@@ -272,7 +272,7 @@
     .ov-top .status-select { flex:none; }
     .ov-chips { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:0.76rem; color:#cbd5e1; }
     .ov-chips span + span::before { content:""; }
-    .ov-chips .b, .hl-sub .b, .hm-tip .b { color:#93c5fd; } .ov-chips .g, .hm-tip .g, .hl-sub .g { color:#86efac; } .ov-contact { font-size:12px; margin:4px 0; color:#cbd5e1; } .ov-contact a { color:#93c5fd; } .ov-chips .r, .hl-sub .r, .hm-tip .r { color:#fca5a5; }
+    .ov-chips .b, .hl-sub .b, .hm-tip .b { color:#93c5fd; } .ov-chips .g, .hm-tip .g, .hl-sub .g { color:#86efac; } .ov-contact { font-size:12px; margin:4px 0; color:#cbd5e1; } .ov-contact a { color:#93c5fd; } .bt { margin:6px 0; padding:8px; border:1px solid #334155; border-radius:8px; background:#0f172a; font-size:12px; } .bt-row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px; } .bt input, .bt textarea { background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:6px; padding:4px 6px; font:inherit; } .bt textarea { width:100%; box-sizing:border-box; min-height:64px; resize:vertical; } .bt-btn { background:#16a34a; color:#fff; border:0; border-radius:6px; padding:6px 10px; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; } .bt-btn.alt { background:#334155; } .bt-btn.self { background:#2563eb; } .bt-hint { color:#94a3b8; font-size:11px; } .ov-chips .r, .hl-sub .r, .hm-tip .r { color:#fca5a5; }
     .ov-hl { font-size:0.74rem; color:var(--muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     .cost-two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
     .ct { width:100%; border-collapse:collapse; font-size:0.74rem; font-variant-numeric:tabular-nums; }
@@ -979,6 +979,47 @@
     const AUSTIN_NOW = { min: 39, mi: 22.9, where: "Eldorado Pkwy, McKinney" };
     function austinSave(l) { const d = AUSTIN_NOW.min - l.austinMin; return d >= 0 ? `saves ${d}m` : `+${-d}m longer`; }
     function austinWeekHrs(l) { return +(((AUSTIN_NOW.min - l.austinMin) * 1.46 * 2 * 5) / 60).toFixed(1); }
+
+    function btDefault() { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T10:00`; }
+    function btGet(k, def) { try { return localStorage.getItem('bt_' + k) || def; } catch (e) { return def; } }
+    function btSet(k, v) { try { localStorage.setItem('bt_' + k, v); } catch (e) {} }
+    function btWhen(v) { const d = new Date(v); if (isNaN(d)) return 'a time that works for you'; return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + ' at ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+    function btMsg(l) {
+      const c = l.contact || {}; const first = /leasing|office|contact|owner|property|pm\b|group|nomad|mccaw/i.test(c.name || '') ? 'there' : (c.name || 'there').split(' ')[0];
+      const name = btGet('name', 'Seth'), party = btGet('party', '3'), when = document.getElementById('bt-when') ? document.getElementById('bt-when').value : btDefault();
+      return `Hi ${first}, this is ${name}. I'm interested in renting ${l.address}, ${l.city} (listed at ${fmt(l.rent)}/mo). Could we tour it ${btWhen(when)}? There would be ${party} of us, all working adults. If that time doesn't work, what's your next available? Thanks!`;
+    }
+    function btRefresh(i) { const l = LISTINGS[i]; const t = document.getElementById('bt-msg'); if (t) t.value = btMsg(l); btLinks(i); }
+    function btLinks(i) {
+      const l = LISTINGS[i], c = l.contact || {}, body = (document.getElementById('bt-msg') || {}).value || btMsg(l);
+      const ph = (c.phone || '').replace(/ext.*$/i, '').replace(/[^0-9]/g, ''), hasExt = /ext/i.test(c.phone || '');
+      const sms = document.getElementById('bt-sms'), em = document.getElementById('bt-email');
+      if (sms) sms.href = `sms:+1${ph}?&body=${encodeURIComponent(body)}`;
+      if (em && c.email) em.href = `mailto:${c.email}?subject=${encodeURIComponent('Tour request: ' + l.address)}&body=${encodeURIComponent(body)}`;
+    }
+    function btCopy() { const t = document.getElementById('bt-msg'); if (!t) return; navigator.clipboard.writeText(t.value).then(() => { const b = document.getElementById('bt-copy'); if (b) { b.textContent = '✓ Copied'; setTimeout(() => b.textContent = 'Copy text', 1500); } }); }
+    function bookTourHtml(l) {
+      const c = l.contact; if (!c || !c.phone && !c.email) return '';
+      if (/removed|pending|off market/i.test(c.note || '')) return '';
+      const i = LISTINGS.indexOf(l); const self = (c.note || '').match(/(app\.[^\s]+)/);
+      const ph = (c.phone || '').replace(/ext.*$/i, '').replace(/[^0-9]/g, ''), hasExt = /ext/i.test(c.phone || '');
+      setTimeout(() => btLinks(i), 0);
+      return `<div class="bt">
+        ${self ? `<div class="bt-row"><a class="bt-btn self" href="https://${self[1]}" target="_blank" rel="noopener">📅 Book tour online (pick a slot) ↗</a><span class="bt-hint">This one books itself, no agent text needed.</span></div>` : ''}
+        <div class="bt-row"><b>Tour request</b>
+          <input id="bt-when" type="datetime-local" value="${btDefault()}" step="900" oninput="btRefresh(${i})">
+          <input type="text" size="8" value="${btGet('name', 'Seth').replace(/"/g, '&quot;')}" title="Your name" oninput="btSet('name', this.value); btRefresh(${i})">
+          <input type="number" min="1" max="6" style="width:44px" value="${btGet('party', '3')}" title="People touring" oninput="btSet('party', this.value); btRefresh(${i})">
+        </div>
+        <textarea id="bt-msg" oninput="btLinks(${i})">${btMsg(l)}</textarea>
+        <div class="bt-row">
+          ${ph && !hasExt ? `<a id="bt-sms" class="bt-btn" href="#">💬 Text agent</a>` : ''}
+          ${c.email ? `<a id="bt-email" class="bt-btn alt" href="#">✉ Email</a>` : ''}
+          ${ph ? `<a class="bt-btn alt" href="tel:${ph}">📞 Call</a>` : ''}
+          <button id="bt-copy" class="bt-btn alt" onclick="btCopy()">Copy text</button>
+          <span class="bt-hint">${ph && !hasExt ? 'On your phone: opens Messages pre-filled, then tap send.' : 'Office line has an extension, so email or call instead.'}</span>
+        </div></div>`;
+    }
     function contactHtml(l) { const c = l.contact; if (!c) return ''; return `<div class="ov-contact">📞 <b>${c.name}</b>${c.co ? ' · ' + c.co : ''}${c.phone ? ` · <a href="tel:${c.phone.replace(/[^0-9]/g,'')}">${c.phone}</a>` : ''}${c.email ? ` · <a href="mailto:${c.email}">${c.email}</a>` : ''}${c.note ? ` · <i>${c.note}</i>` : ''}</div>`; }
     function applBadge(name, st) {
       const map = { yes: "✓ " + name, no: "✗ No " + name, hookups: name + " hookups", ask: name + "? Ask" };
@@ -1530,6 +1571,7 @@
               <span class="g" title="Austin today: ~${AUSTIN_NOW.min} min off-peak from ${AUSTIN_NOW.where}">Austin ${austinSave(l)} vs now (~${austinWeekHrs(l)} hrs/wk at rush)</span>
             </div>
             ${contactHtml(l)}
+            ${bookTourHtml(l)}
             <div class="ov-hl" title="${l.highlights.replace(/"/g, '&quot;')}">${l.highlights}</div>
             <div class="cost-two">
               ${costTableHtml(l, c, v)}
