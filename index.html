@@ -980,6 +980,8 @@
     function austinSave(l) { const d = AUSTIN_NOW.min - l.austinMin; return d >= 0 ? `saves ${d}m` : `+${-d}m longer`; }
     function austinWeekHrs(l) { return +(((AUSTIN_NOW.min - l.austinMin) * 1.46 * 2 * 5) / 60).toFixed(1); }
 
+    const BT_PEOPLE = ['Seth', 'Davis', 'Austin'];
+    (function () { const w = new URLSearchParams(location.search).get('who'); if (w) { const m = BT_PEOPLE.find(n => n.toLowerCase() === w.toLowerCase()); if (m) try { localStorage.setItem('bt_name', m); } catch (e) {} } })();
     function btDefault() { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T10:00`; }
     function btGet(k, def) { try { return localStorage.getItem('bt_' + k) || def; } catch (e) { return def; } }
     function btSet(k, v) { try { localStorage.setItem('bt_' + k, v); } catch (e) {} }
@@ -987,7 +989,7 @@
     function btMsg(l) {
       const c = l.contact || {}; const first = /leasing|office|contact|owner|property|pm\b|group|nomad|mccaw/i.test(c.name || '') ? 'there' : (c.name || 'there').split(' ')[0];
       const name = btGet('name', 'Seth'), party = btGet('party', '3'), when = document.getElementById('bt-when') ? document.getElementById('bt-when').value : btDefault();
-      return `Hi ${first}, this is ${name}. I'm interested in renting ${l.address}, ${l.city} (listed at ${fmt(l.rent)}/mo). Could we tour it ${btWhen(when)}? There would be ${party} of us, all working adults. If that time doesn't work, what's your next available? Thanks!`;
+      return `Hi ${first}, this is ${name}. My roommates and I are interested in renting ${l.address}, ${l.city} (listed at ${fmt(l.rent)}/mo). Could we tour it ${btWhen(when)}? There would be ${party} of us, all working adults. If that time doesn't work, what's your next available? Thanks!`;
     }
     function btRefresh(i) { const l = LISTINGS[i]; const t = document.getElementById('bt-msg'); if (t) t.value = btMsg(l); btLinks(i); }
     function btLinks(i) {
@@ -1008,7 +1010,7 @@
         ${self ? `<div class="bt-row"><a class="bt-btn self" href="https://${self[1]}" target="_blank" rel="noopener">📅 Book tour online (pick a slot) ↗</a><span class="bt-hint">This one books itself, no agent text needed.</span></div>` : ''}
         <div class="bt-row"><b>Tour request</b>
           <input id="bt-when" type="datetime-local" value="${btDefault()}" step="900" oninput="btRefresh(${i})">
-          <input type="text" size="8" value="${btGet('name', 'Seth').replace(/"/g, '&quot;')}" title="Your name" oninput="btSet('name', this.value); btRefresh(${i})">
+          <label>Sending as <select title="Who is sending" onchange="btSet('name', this.value); btRefresh(${i})">${BT_PEOPLE.map(n => `<option${n === btGet('name', 'Seth') ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
           <input type="number" min="1" max="6" style="width:44px" value="${btGet('party', '3')}" title="People touring" oninput="btSet('party', this.value); btRefresh(${i})">
         </div>
         <textarea id="bt-msg" oninput="btLinks(${i})">${btMsg(l)}</textarea>
