@@ -981,7 +981,7 @@
         pctS: 40, pctD: 30, pctA: 30, capOn: true, capAmt: 1000,
         scaleSqft: true,
         allUtils: true, electricOn: true, waterOn: true, gasOn: true, internetOn: true,
-        lawnOn: true, maidOn: true, miscOn: false,
+        lawnOn: true, maidOn: false, miscOn: false,
         rateElectric: 240, rateWater: 115, rateGas: 55, rateInternet: 80,
         rateLawn: 150, rateMaid: 320, rateMisc: 45,
         hoaOn: false, rateHoa: 75,
@@ -1002,6 +1002,7 @@
       }
     } catch (e) {}
     if (!saved.mig5) { saved.vars.moveOn = false; saved.mig5 = true; }
+    if (!saved.mig8) { saved.vars.maidOn = false; saved.mig8 = true; }
     if (!saved.mig7) { Object.assign(saved.vars, { pctS: 40, pctD: 30, pctA: 30, capOn: true, capAmt: 1000 }); saved.mig7 = true; saved.mig6 = true; }
     if (!saved.mig6) { Object.assign(saved.vars, { pctS: 34, pctD: 33, pctA: 33, capOn: true, capAmt: 1000 }); saved.mig6 = true; }
     // Rent split: % split, then Davis & Austin capped (default $1,000 each); Seth covers the excess.
