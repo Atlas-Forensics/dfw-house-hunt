@@ -1003,6 +1003,7 @@
     } catch (e) {}
     if (!saved.mig5) { saved.vars.moveOn = false; saved.mig5 = true; }
     if (!saved.mig8) { saved.vars.maidOn = false; saved.mig8 = true; }
+    if (!saved.mig9) { Object.assign(saved.vars, { petOn: false, appOn: true, adminOn: true }); saved.mig9 = true; }
     if (!saved.mig7) { Object.assign(saved.vars, { pctS: 40, pctD: 30, pctA: 30, capOn: true, capAmt: 1000 }); saved.mig7 = true; saved.mig6 = true; }
     if (!saved.mig6) { Object.assign(saved.vars, { pctS: 34, pctD: 33, pctA: 33, capOn: true, capAmt: 1000 }); saved.mig6 = true; }
     // Rent split: % split, then Davis & Austin capped (default $1,000 each); Seth covers the excess.
@@ -1327,7 +1328,7 @@
       if (c.deposit) add(mv, mvh, `Deposit <span class="muted">${v.depositSplit === 'three' ? '÷3' : 'rent %'}</span>`, v.depositSplit === 'three' ? by3(c.deposit) : byRent(c.deposit), c.deposit);
       if (c.hookups) add(mv, mvh, 'Utility hookups <span class="muted">÷3</span>', by3(c.hookups), c.hookups);
       if (c.moving) add(mv, mvh, 'Movers/truck <span class="muted">÷3</span>', by3(c.moving), c.moving);
-      if (c.fees) add(mv, mvh, 'App/admin/pet <span class="muted">÷3</span>', by3(c.fees), c.fees);
+      if (c.fees) add(mv, mvh, (v.petOn ? 'App/admin/pet' : 'App + admin fees') + ' <span class="muted">÷3</span>', by3(c.fees), c.fees);
       const movein = `<table class="ct mv"><thead><tr><th>One-time move-in</th><th>Seth</th><th>Davis</th><th>Austin</th><th>Total</th></tr></thead><tbody>${mvh.join('')}${totRow('Due at move-in', mv, c.moveTotal)}</tbody></table>`;
       return monthly + movein;
     }
