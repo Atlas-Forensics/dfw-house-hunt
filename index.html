@@ -1062,7 +1062,7 @@
     function btMsg(l) {
       const c = l.contact || {}; const first = /leasing|office|contact|owner|property|pm\b|group|nomad|mccaw/i.test(c.name || '') ? 'there' : (c.name || 'there').split(' ')[0];
       const name = btGet('name', 'Seth'), party = Number(btGet('tourN', '2')) || 1, renters = 3, rg = btRange();
-      return `Hi ${first}, this is ${name}. My roommates and I are interested in renting ${l.address}, ${l.city} (listed at ${fmt(l.rent)}/mo). Could we tour it ${rg.text}? ${party >= renters ? `There would be ${renters} of us touring, all working adults.` : `There would be ${party === 1 ? 'just me' : party + ' of us'} touring, but there are ${renters} of us renting together (all working adults)${renters - party === 1 ? ' — one is currently out of town' : ` — ${renters - party} are currently out of town`}.`} If that time doesn't work, what's your next available? Thanks!`;
+      return `Hi ${first}, this is ${name}. My roommates and I are interested in renting ${l.address} in ${l.city}. Could we tour it ${rg.text}? ${party >= renters ? `There would be ${renters} of us touring, all working adults.` : `There would be ${party === 1 ? 'just me' : party + ' of us'} touring, but there are ${renters} of us renting together (all working adults)${renters - party === 1 ? ' — one is currently out of town' : ` — ${renters - party} are currently out of town`}.`} If that time doesn't work, what's your next available? Thanks!`;
     }
     function btRefresh(i) { const l = LISTINGS[i]; const t = document.getElementById('bt-msg'); if (t) t.value = btMsg(l); btLinks(i); }
     function btLinks(i) {
