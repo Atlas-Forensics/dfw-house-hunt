@@ -1047,6 +1047,9 @@
 
     function fmt(n) { return "$" + Math.round(n).toLocaleString(); }
     const AUSTIN_NOW = { min: 33, mi: 21.9, where: "2800 Glen Hollow Dr, McKinney" };
+    const SETH_NOW = { min: 23, mi: 17.6, where: "2016 Hillcrest Ct, McKinney" };
+    function sethSave(l) { const d = SETH_NOW.min - l.sethMin; return d >= 0 ? `saves ${d}m` : `+${-d}m longer`; }
+    function sethWeekHrs(l) { return +(((SETH_NOW.min - l.sethMin) * 1.46 * 2 * 5) / 60).toFixed(1); }
     function austinSave(l) { const d = AUSTIN_NOW.min - l.austinMin; return d >= 0 ? `saves ${d}m` : `+${-d}m longer`; }
     function austinWeekHrs(l) { return +(((AUSTIN_NOW.min - l.austinMin) * 1.46 * 2 * 5) / 60).toFixed(1); }
 
@@ -1590,6 +1593,7 @@
         ['Austin off-peak', list.map(l => l.austinMin), 'min', x => x + ' min'],
         ['Austin rush hour', list.map(l => Math.round(l.austinMin * 1.46)), 'min', x => x + ' min'],
         ['Commute gap', list.map(l => l.diffMin), 'min', x => x + ' min'],
+        ['Seth saves vs McKinney', list.map(l => SETH_NOW.min - l.sethMin), 'max', x => (x >= 0 ? x + ' min' : '+' + (-x) + ' min longer')],
         ['Austin saves vs McKinney', list.map(l => AUSTIN_NOW.min - l.austinMin), 'max', x => (x >= 0 ? x + ' min' : '+' + (-x) + ' min longer')],
         ['Austin hrs saved / week (rush)', list.map(l => austinWeekHrs(l)), 'max', x => x + ' hrs'],
         ['section', 'House'],
@@ -1945,7 +1949,7 @@
               <span>Lawn: ${l.lawn === 'likely' ? 'likely HOA (verify)' : 'we handle'}</span>
               <span class="b">S&amp;D ${l.sethMin}m · ${l.sethMi} mi</span>
               <span class="r">Austin ${l.austinMin}m · ${l.austinMi} mi</span>
-              <span class="g" title="Austin today: ~${AUSTIN_NOW.min} min off-peak from ${AUSTIN_NOW.where}">Austin ${austinSave(l)} vs now (~${austinWeekHrs(l)} hrs/wk at rush)</span>
+              <span class="g" title="Seth today: ~${SETH_NOW.min} min off-peak from ${SETH_NOW.where}">Seth ${sethSave(l)} vs now (~${sethWeekHrs(l)} hrs/wk at rush)</span> · <span class="g" title="Austin today: ~${AUSTIN_NOW.min} min off-peak from ${AUSTIN_NOW.where}">Austin ${austinSave(l)} vs now (~${austinWeekHrs(l)} hrs/wk at rush)</span>
             </div>
             ${contactHtml(l)}
             ${applyHtml(l)}
