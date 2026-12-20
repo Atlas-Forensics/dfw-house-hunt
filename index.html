@@ -809,7 +809,10 @@
       .card-box, .rm-card { background: #fff !important; color: #111 !important; border: 1px solid #cbd5e1 !important; }
       .house-sub, .cost-breakdown-text, .rm-name, .rm-sub, .highlights { color: #334155 !important; }
     }
-  </style>
+    .hl-pass { float: right; font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid #7f1d1d; background: transparent; color: #fca5a5; cursor: pointer; opacity: .55; }
+  .hl-row:hover .hl-pass, .hl-pass:focus { opacity: 1; }
+  .hl-pass:hover { background: #7f1d1d; color: #fff; }
+</style>
 </head>
 <body>
   <!-- Sticky Top Navigation Ribbon -->
@@ -1259,7 +1262,7 @@
           <label>Listing: <select onchange="trkAdd('${l.address}','status',this.value)">${['', 'available', 'pending', 'leased'].map(k => `<option value="${k}"${k === (s.status || '') ? ' selected' : ''}>${k ? k[0].toUpperCase() + k.slice(1) : 'Status?'}</option>`).join('')}</select></label>
           <span class="muted">✉ ${s.contacts} outreach · ↩ ${s.replies} replies${s.lastContact ? ` · last ${fmtAgo(s.lastContact.created_at)} by ${esc(s.lastContact.who)}` : ''}</span>
         </div>
-        <div class="bt-row">${s.rejected ? `<span class="trk-bad">👎 Passed on by ${rejTxt(s)}. It's moved to the bottom of everyone's list.</span>` : ''}
+        <div class="bt-row">${s.rejected ? `<span class="trk-bad">👎 Passed on by ${rejTxt(s)}. It's hidden from everyone's list (tick “👎 Show passed” or search to see it).</span>` : ''}
           ${s.rejects[btGet('name', 'Seth')] ? `<button class="bt-btn alt" onclick="trkAdd('${l.address}','unrejected','')">↺ Undo my pass</button>` : `<button class="bt-btn alt" style="background:#7f1d1d" onclick="(function(){const r=prompt('Why pass on this one? (optional, everyone sees it)'); if(r===null)return; trkAdd('${l.address}','rejected',r);})()">👎 Not for me</button>`}</div>
         ${s.tour && !s.toured ? `<div class="trk-tour">📅 <b>Tour ${fmtWhen(s.tour.tour_at)}</b> <span class="muted">(set by ${esc(s.tour.who)})</span>
             <button class="bt-btn" onclick="trkAdd('${l.address}','toured',prompt('How was it? (optional)')||'')">✓ Mark toured</button>
@@ -1512,13 +1515,14 @@
               <label><input type="checkbox" ${document.getElementById('chkSelfTour').checked ? 'checked' : ''} onchange="document.getElementById('chkSelfTour').checked=this.checked; render();"> 🔑 Self-tour/online</label>
               <select onchange="document.getElementById('typeFilter').value=this.value; render();">${[...document.getElementById('typeFilter').options].map(o => `<option value="${o.value}"${o.value === document.getElementById('typeFilter').value ? ' selected' : ''}>${o.text}</option>`).join('')}</select>
               <label><input type="checkbox" ${document.getElementById('chkOneStory').checked ? 'checked' : ''} onchange="document.getElementById('chkOneStory').checked=this.checked; render();"> 1-story</label>
+              <label title="Houses someone passed on are hidden. Searching still finds them."><input type="checkbox" ${btGet('showPassed', '0') === '1' ? 'checked' : ''} onchange="btSet('showPassed', this.checked ? '1' : '0'); render();"> 👎 Show passed (${LISTINGS.filter(isRejected).length})</label>
               <a href="#" style="color:var(--accent)" onclick="event.preventDefault(); showTours()">📅 Tour schedule →</a>
             </div>
             ${suggestHtml(filtered)}
             ${filtered.map((l, i) => { const c = calcCosts(l); return `
               <div class="hl-row${isRejected(l) ? ' rej' : ''}" onmouseenter="hoverHouse(${i}, true)" onmouseleave="hoverHouse(${i}, false)" onclick="goHouse(${i})">
                 <img src="${l.photos[0]}" loading="lazy" alt="" />
-                <div class="hl-mid"><div class="hl-addr">#${i + 1} ${l.address}${saved.shortlist[l.address] ? ' ★' : ''}</div>
+                <div class="hl-mid"><div class="hl-addr">#${i + 1} ${l.address}${saved.shortlist[l.address] ? ' ★' : ''} ${isRejected(l) ? `<button class="hl-pass" title="Undo my pass" onclick="event.stopPropagation(); trkAdd('${l.address}','unrejected','')">↺ Undo pass</button>` : `<button class="hl-pass" title="Not interested: hides it for everyone (logged with your name)" onclick="event.stopPropagation(); (function(){const r=prompt('Pass on ${l.address}? Reason (optional, everyone sees it)'); if(r===null)return; trkAdd('${l.address}','rejected',r);})()">👎 Pass</button>`}</div>
                   <div class="hl-sub">${isTown(l) ? '🏘 Townhome' : '🏡 House'} · ${l.city} · ${l.beds || 4}bd/${l.baths}ba · ${l.sqft.toLocaleString()} sf</div>
                   <div class="hl-sub"><span class="b">S&amp;D ${l.sethMin}m</span> · <span class="r">Austin ${l.austinMin}m</span> · <span class="g">${austinSave(l)}</span> · ${l.stories ? (l.stories === 1 ? '1 story' : l.stories + ' stories') : 'stories ?'}</div>
                   <div class="hl-trk">${fitBadge(l)}${trkBadges(l)}</div></div>
@@ -1757,6 +1761,7 @@
         if (statusF === "unchecked" && st !== "unchecked") return false;
         const ts = trkState(l.address);
         if (ts.status === 'leased') return false;
+        if (ts.rejected && !q && btGet('showPassed', '0') !== '1') return false;
         if (tourF === 'reached' && !ts.contacts) return false;
         if (tourF !== 'all' && tourF !== 'reached' && ts.stage !== tourF) return false;
         if (selfOnly && !isSelfish(l)) return false;
