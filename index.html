@@ -281,6 +281,10 @@
     .trk-form { border-top:1px solid #1e293b; margin-top:6px; padding-top:6px; }
     .trk-log { max-height:260px; overflow-y:auto; margin-top:6px; } .trk-ev { display:flex; gap:8px; padding:5px 0; border-bottom:1px solid #1e293b; } .trk-ev > div { flex:1; }
     .trk-ic { width:18px; text-align:center; } .trk-body { white-space:pre-wrap; color:#e2e8f0; margin-top:2px; } .trk-x { background:none; border:0; color:#64748b; cursor:pointer; }
+    .mail-card { border:1px solid #334155; border-radius:8px; padding:8px 10px; margin:8px 0; background:#0f172a; font-size:12px; }
+    .mail-h { margin-bottom:6px; } .mail-f { display:flex; gap:8px; align-items:flex-start; margin:4px 0; } .mail-k { width:56px; color:#94a3b8; flex:none; padding-top:3px; }
+    .mail-f code, .mail-b { flex:1; background:#1e293b; border-radius:6px; padding:4px 8px; color:#e2e8f0; white-space:pre-wrap; font-family:inherit; }
+    .mail-f .bt-btn { flex:none; } .bt-btn.ok { background:#16a34a !important; } .mail-ctl input, .mail-ctl select { background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:6px; padding:4px 6px; font:inherit; }
     .apply { font-size:12px; margin:4px 0; color:#cbd5e1; } .apply summary { cursor:pointer; font-weight:700; } .apply ul { margin:4px 0 4px 18px; padding:0; } .apply li { margin:2px 0; }
     .hl-row.rej { opacity:0.42; } .hl-row.rej:hover { opacity:0.8; } .hm-pin span.rej { opacity:0.35; filter:grayscale(1); }
     .hl-trk { margin-top:3px; font-size:11px; display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
@@ -829,6 +833,7 @@
       <button class="btn" id="btnCmpHouse" onclick="toggleCompareCurrent()">＋ Compare</button>
       <button class="btn" id="btnCompareView" onclick="showCompare()">⚖ Compare (0)</button>
       <button class="btn" onclick="showTours()">📅 Tours</button>
+      <button class="btn" onclick="showMail()">✉ Mass email</button>
       <button class="btn btn-primary" onclick="window.print()">🖨 Print / PDF</button>
     </div>
   </nav>
@@ -1071,7 +1076,7 @@
       const ph = (c.phone || '').replace(/ext.*$/i, '').replace(/[^0-9]/g, ''), hasExt = /ext/i.test(c.phone || '');
       const sms = document.getElementById('bt-sms'), em = document.getElementById('bt-email');
       if (sms) sms.href = `sms:+1${ph}?&body=${encodeURIComponent(body)}`;
-      if (em && c.email) em.href = `mailto:${c.email}?subject=${encodeURIComponent('Tour request: ' + l.address)}&body=${encodeURIComponent(body)}`;
+      if (em && c.email) em.href = `mailto:${c.email}?subject=${encodeURIComponent(btSubject(l))}&body=${encodeURIComponent(body)}`;
     }
     function btCopy() { const t = document.getElementById('bt-msg'); if (!t) return; navigator.clipboard.writeText(t.value).then(() => { const b = document.getElementById('bt-copy'); if (b) { b.textContent = '✓ Copied'; setTimeout(() => b.textContent = 'Copy text', 1500); } }); }
     function bookTourHtml(l) {
@@ -1275,6 +1280,56 @@
       </div>`;
       document.getElementById('dotStrip').innerHTML = '';
     }
+    function btSubject(l) { return `Tour request: ${l.address}, ${l.city}`; }
+    function copyTxt(txt, btn) {
+      const done = () => { if (btn) { const o = btn.textContent; btn.textContent = '✓ Copied'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = o; btn.classList.remove('ok'); }, 1200); } };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, () => fallback());
+      else fallback();
+      function fallback() { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { alert('Copy failed; select the text manually.'); } t.remove(); }
+    }
+    let MAIL = [];
+    function mailScope() { return btGet('mailScope', 'new'); }
+    function mailList() {
+      const sc = mailScope();
+      return getFiltered().filter(l => {
+        const c = l.contact || {}, s = trkState(l.address);
+        if (!c.email || s.rejected || s.toured) return false;
+        if (sc === 'new') return !s.contacts;
+        if (sc === 'shortlist') return !!saved.shortlist[l.address];
+        return true;
+      });
+    }
+    function renderMail() {
+      const stage = document.getElementById('houseStage');
+      MAIL = mailList().map(l => ({ l, to: l.contact.email, subj: btSubject(l), body: btMsg(l) }));
+      const rg = btRange();
+      stage.innerHTML = `<div class="tv">
+        <div class="tv-h"><b>✉ Mass email</b> <span class="muted">· ${MAIL.length} emails · uses your current filters · passed/toured houses and ones without an email are skipped</span></div>
+        <div class="bt-row mail-ctl">
+          <label>Show <select onchange="btSet('mailScope', this.value); renderMail()">${[['new', 'Not contacted yet'], ['all', 'All in current filter'], ['shortlist', '★ My shortlist']].map(([v, t]) => `<option value="${v}"${v === mailScope() ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+          <label>Sending as <select onchange="btSet('name', this.value); renderMail()">${BT_PEOPLE.map(n => `<option${n === btGet('name', 'Seth') ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+          <input id="bt-date" type="date" value="${rg.date}" onchange="btSet('date', this.value); renderMail()">
+          <label>from <input id="bt-from" type="time" step="900" value="${rg.from}" onchange="btSet('from', this.value); renderMail()"></label>
+          <label>to <input id="bt-to" type="time" step="900" value="${rg.to}" onchange="btSet('to', this.value); renderMail()"></label>
+          <label>Touring <input type="number" min="1" max="3" style="width:40px" value="${btGet('tourN', '2')}" onchange="btSet('tourN', this.value); renderMail()"></label> <span class="bt-hint">of 3 renting</span>
+        </div>
+        <div class="bt-row">
+          <button class="bt-btn" onclick="copyTxt(MAIL.map(m => m.to).join(', '), this)">Copy all addresses</button>
+          <button class="bt-btn alt" onclick="copyTxt('To\tSubject\tBody\n' + MAIL.map(m => [m.to, m.subj, m.body.replace(/\s+/g, ' ')].join('\t')).join('\n'), this)">Copy all as sheet (To / Subject / Body)</button>
+          <span class="bt-hint">Paste the sheet into Google Sheets or Excel for a mail merge.</span>
+        </div>
+        ${MAIL.map((m, k) => `<div class="mail-card" id="mail-${k}">
+          <div class="mail-h"><b>${k + 1}. ${m.l.address}</b> <span class="muted">${m.l.city} · ${fmt(m.l.rent)} · ${esc(m.l.contact.name || '')}</span> ${fitBadge(m.l)} ${trkBadges(m.l)}</div>
+          <div class="mail-f"><span class="mail-k">To</span><code>${esc(m.to)}</code><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].to, this)">Copy</button></div>
+          <div class="mail-f"><span class="mail-k">Subject</span><code>${esc(m.subj)}</code><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].subj, this)">Copy</button></div>
+          <div class="mail-f"><span class="mail-k">Body</span><div class="mail-b">${esc(m.body)}</div><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].body, this)">Copy</button></div>
+          <div class="bt-row"><a class="bt-btn" href="mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subj)}&body=${encodeURIComponent(m.body)}" onclick="trkAdd('${m.l.address}','contacted','[email] ' + MAIL[${k}].body, btRange().start)">✉ Open in mail app (logs it)</a>
+            <button class="bt-btn alt" onclick="trkAdd('${m.l.address}','contacted','[email] ' + MAIL[${k}].body, btRange().start)">✓ Mark as emailed</button></div>
+        </div>`).join('') || '<div class="muted" style="padding:12px">Nothing to email with these settings.</div>'}
+      </div>`;
+      document.getElementById('dotStrip').innerHTML = '';
+    }
+    function showMail() { view = 'mail'; render(); window.scrollTo({ top: 0 }); }
     function showTours() { view = 'tours'; render(); window.scrollTo({ top: 0 }); }
     function trkLogContact(i, channel) {
       const l = LISTINGS[i]; const msg = (document.getElementById('bt-msg') || {}).value || '';
@@ -1762,6 +1817,7 @@
       const stage = document.getElementById("houseStage");
       const dots = document.getElementById("dotStrip");
       if (view === "tours") { setRibbonH(); updateRibbonCmp(filtered); renderTours(); return; }
+      if (view === "mail") { setRibbonH(); updateRibbonCmp(filtered); renderMail(); return; }
 
       if (!filtered.length) {
         stage.innerHTML = `<div class="card-box card-pad" style="text-align:center; padding:48px;">No houses match your current filters. Open <strong>Filters &amp; Sort</strong> in the top bar to widen your search.</div>`;
