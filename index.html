@@ -1083,6 +1083,13 @@
       const who = party >= 3 ? 'All three of us will be touring (all working adults).' : party === 2 ? 'Two of us will be touring, but three of us would be renting together (all working adults)\u2014one is currently out of town.' : "I'll be touring, but three of us would be renting together (all working adults)\u2014the other two are currently out of town.";
       return `Hi ${btHi(l)}, this is ${me}.\n\nMy roommates and I are interested in renting ${l.address} in ${l.city}.${mv ? ` We'd like to move in on ${mv}.` : ''} Could we tour it ${rg.text}?${also ? ` We're also available on ${also}.` : ''} ${who} If that time doesn't work, what's your next available? Thanks!\n\nRespectfully,\n\n${BT_FULL[me] || me}`;
     }
+    function btMsgMulti(ls) {
+      if (ls.length === 1) return btMsg(ls[0]);
+      const party = Math.min(3, Number(btGet('tourN', '2')) || 1), rg = btRange(), mv = btMoveTxt(), also = btGet('also', '').trim(), me = btGet('name', 'Seth');
+      const who = party >= 3 ? 'All three of us will be touring (all working adults).' : party === 2 ? 'Two of us will be touring, but three of us would be renting together (all working adults)\u2014one is currently out of town.' : "I'll be touring, but three of us would be renting together (all working adults)\u2014the other two are currently out of town.";
+      const names = ls.map(l => `${l.address} in ${l.city}`), list = names.length === 2 ? names.join(' and ') : names.slice(0, -1).join(', ') + ', and ' + names[names.length - 1];
+      return `Hi ${btHi(ls[0])}, this is ${me}.\n\nMy roommates and I are interested in renting a couple of your properties: ${list}.${mv ? ` We'd like to move in on ${mv}.` : ''} Could we tour them ${rg.text}?${also ? ` We're also available on ${also}.` : ''} ${who} If that time doesn't work, what's your next available for each? Thanks!\n\nRespectfully,\n\n${BT_FULL[me] || me}`;
+    }
     function btRefresh(i) { const l = LISTINGS[i]; const t = document.getElementById('bt-msg'); if (t) t.value = btMsg(l); btLinks(i); }
     function btLinks(i) {
       const l = LISTINGS[i], c = l.contact || {}, body = (document.getElementById('bt-msg') || {}).value || btMsg(l);
@@ -1299,7 +1306,8 @@
     function teamEmails() { const e = TRK.events.filter(x => x.addr === '__team__' && x.kind === 'note').pop(); try { return e ? JSON.parse(e.body) : {}; } catch (_) { return {}; } }
     function ccList() { const t = teamEmails(), me = btGet('name', 'Seth'); return BT_PEOPLE.filter(n => n !== me).map(n => (t[n] || '').trim()).filter(Boolean); }
     function saveTeamEmails() { const o = {}; BT_PEOPLE.forEach(n => { o[n] = (document.getElementById('te-' + n) || {}).value || ''; }); trkAdd('__team__', 'note', JSON.stringify(o)).then(() => showMail()); }
-    function btSubject(l) { return `Tour request: ${l.address}, ${l.city}`; }
+    function btSubject(l) { return Array.isArray(l) ? 'Tour request: ' + l.map(x => `${x.address}, ${x.city}`).join(' & ') : `Tour request: ${l.address}, ${l.city}`; }
+    function mailLog(k) { const m = MAIL[k]; return Promise.all(m.ls.map(l => trkAdd(l.address, 'contacted', '[email] ' + m.body, btRange().start))); }
     function copyTxt(txt, btn) {
       const done = () => { if (btn) { const o = btn.textContent; btn.textContent = '✓ Copied'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = o; btn.classList.remove('ok'); }, 1200); } };
       if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, () => fallback());
@@ -1321,11 +1329,13 @@
     function renderMail() {
       const stage = document.getElementById('houseStage');
       const cc = ccList().join(', ');
-      MAIL = mailList().map(l => ({ l, to: l.contact.email, cc, subj: btSubject(l), body: btMsg(l) }));
+      const grp = new Map(); mailList().forEach(l => { const k = l.contact.email.toLowerCase(); if (!grp.has(k)) grp.set(k, []); grp.get(k).push(l); });
+      MAIL = [...grp.values()].map(ls => ({ l: ls[0], ls, to: ls[0].contact.email, cc, subj: btSubject(ls), body: btMsgMulti(ls) }));
+      const nHouses = MAIL.reduce((a, m) => a + m.ls.length, 0);
       const te = teamEmails();
       const rg = btRange();
       stage.innerHTML = `<div class="tv">
-        <div class="tv-h"><b>✉ Mass email</b> <span class="muted">· ${MAIL.length} emails · uses your current filters · passed/toured houses and ones without an email are skipped</span></div>
+        <div class="tv-h"><b>✉ Mass email</b> <span class="muted">· ${MAIL.length} emails for ${nHouses} houses${nHouses > MAIL.length ? ` (same agent = one combined email)` : ``} · uses your current filters · passed/toured houses and ones without an email are skipped</span></div>
         <div class="bt-row mail-ctl">
           <label>Show <select onchange="btSet('mailScope', this.value); renderMail()">${[['new', 'Not contacted yet'], ['all', 'All in current filter'], ['shortlist', '★ My shortlist']].map(([v, t]) => `<option value="${v}"${v === mailScope() ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
           <label>Sending as <select onchange="btSet('name', this.value); renderMail()">${BT_PEOPLE.map(n => `<option${n === btGet('name', 'Seth') ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -1345,13 +1355,13 @@
           <span class="bt-hint">Paste the sheet into Google Sheets or Excel for a mail merge.</span>
         </div>
         ${MAIL.map((m, k) => `<div class="mail-card" id="mail-${k}">
-          <div class="mail-h"><b>${k + 1}. ${m.l.address}</b> <span class="muted">${m.l.city} · ${fmt(m.l.rent)} · ${esc(m.l.contact.name || '')}</span> ${fitBadge(m.l)} ${trkBadges(m.l)}</div>
+          <div class="mail-h"><b>${k + 1}. ${m.ls.map(x => x.address).join(' + ')}</b> <span class="muted">${m.ls.map(x => x.city + ' · ' + fmt(x.rent)).join(' | ')} · ${esc(m.l.contact.name || '')}</span> ${m.ls.length > 1 ? `<span class="trk-pill" style="border-color:#f59e0b;color:#fcd34d">${m.ls.length} houses, same agent</span>` : ''} ${m.ls.map(x => fitBadge(x) + ' ' + trkBadges(x)).join(' ')}</div>
           <div class="mail-f"><span class="mail-k">To</span><code>${esc(m.to)}</code><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].to, this)">Copy</button></div>
           ${m.cc ? `<div class="mail-f"><span class="mail-k">CC</span><code>${esc(m.cc)}</code><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].cc, this)">Copy</button></div>` : ''}
           <div class="mail-f"><span class="mail-k">Subject</span><code>${esc(m.subj)}</code><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].subj, this)">Copy</button></div>
           <div class="mail-f"><span class="mail-k">Body</span><div class="mail-b">${esc(m.body)}</div><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].body, this)">Copy</button></div>
-          <div class="bt-row"><a class="bt-btn" href="mailto:${encodeURIComponent(m.to)}?${m.cc ? 'cc=' + encodeURIComponent(m.cc) + '&' : ''}subject=${encodeURIComponent(m.subj)}&body=${encodeURIComponent(m.body)}" onclick="trkAdd('${m.l.address}','contacted','[email] ' + MAIL[${k}].body, btRange().start)">✉ Open in mail app (logs it)</a>
-            <button class="bt-btn alt" onclick="trkAdd('${m.l.address}','contacted','[email] ' + MAIL[${k}].body, btRange().start)">✓ Mark as emailed</button></div>
+          <div class="bt-row"><a class="bt-btn" href="mailto:${encodeURIComponent(m.to)}?${m.cc ? 'cc=' + encodeURIComponent(m.cc) + '&' : ''}subject=${encodeURIComponent(m.subj)}&body=${encodeURIComponent(m.body)}" onclick="mailLog(${k})">✉ Open in mail app (logs it)</a>
+            <button class="bt-btn alt" onclick="mailLog(${k})">✓ Mark as emailed</button></div>
         </div>`).join('') || '<div class="muted" style="padding:12px">Nothing to email with these settings.</div>'}
       </div>`;
       document.getElementById('dotStrip').innerHTML = '';
