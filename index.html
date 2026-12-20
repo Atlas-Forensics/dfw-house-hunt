@@ -1080,7 +1080,7 @@
       const ph = (c.phone || '').replace(/ext.*$/i, '').replace(/[^0-9]/g, ''), hasExt = /ext/i.test(c.phone || '');
       const sms = document.getElementById('bt-sms'), em = document.getElementById('bt-email');
       if (sms) sms.href = `sms:+1${ph}?&body=${encodeURIComponent(body)}`;
-      if (em && c.email) em.href = `mailto:${c.email}?subject=${encodeURIComponent(btSubject(l))}&body=${encodeURIComponent(body)}`;
+      if (em && c.email) em.href = `mailto:${c.email}?${ccList().length ? 'cc=' + encodeURIComponent(ccList().join(',')) + '&' : ''}subject=${encodeURIComponent(btSubject(l))}&body=${encodeURIComponent(body)}`;
     }
     function btCopy() { const t = document.getElementById('bt-msg'); if (!t) return; navigator.clipboard.writeText(t.value).then(() => { const b = document.getElementById('bt-copy'); if (b) { b.textContent = '✓ Copied'; setTimeout(() => b.textContent = 'Copy text', 1500); } }); }
     function bookTourHtml(l) {
@@ -1286,6 +1286,10 @@
       </div>`;
       document.getElementById('dotStrip').innerHTML = '';
     }
+    // Team emails live in the shared tracker (behind the team key), not in the public page.
+    function teamEmails() { const e = TRK.events.filter(x => x.addr === '__team__' && x.kind === 'note').pop(); try { return e ? JSON.parse(e.body) : {}; } catch (_) { return {}; } }
+    function ccList() { const t = teamEmails(), me = btGet('name', 'Seth'); return BT_PEOPLE.filter(n => n !== me).map(n => (t[n] || '').trim()).filter(Boolean); }
+    function saveTeamEmails() { const o = {}; BT_PEOPLE.forEach(n => { o[n] = (document.getElementById('te-' + n) || {}).value || ''; }); trkAdd('__team__', 'note', JSON.stringify(o)).then(() => showMail()); }
     function btSubject(l) { return `Tour request: ${l.address}, ${l.city}`; }
     function copyTxt(txt, btn) {
       const done = () => { if (btn) { const o = btn.textContent; btn.textContent = '✓ Copied'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = o; btn.classList.remove('ok'); }, 1200); } };
@@ -1307,7 +1311,9 @@
     }
     function renderMail() {
       const stage = document.getElementById('houseStage');
-      MAIL = mailList().map(l => ({ l, to: l.contact.email, subj: btSubject(l), body: btMsg(l) }));
+      const cc = ccList().join(', ');
+      MAIL = mailList().map(l => ({ l, to: l.contact.email, cc, subj: btSubject(l), body: btMsg(l) }));
+      const te = teamEmails();
       const rg = btRange();
       stage.innerHTML = `<div class="tv">
         <div class="tv-h"><b>✉ Mass email</b> <span class="muted">· ${MAIL.length} emails · uses your current filters · passed/toured houses and ones without an email are skipped</span></div>
@@ -1321,17 +1327,21 @@
           <label>Move-in <input type="date" value="${btGet('moveIn', '2026-12-30')}" onchange="btSet('moveIn', this.value); renderMail()"></label>
           <label>Also available <input type="text" size="22" value="${esc(btGet('also', 'Monday and Tuesday'))}" onchange="btSet('also', this.value); renderMail()"></label>
         </div>
+        <details class="apply"${ccList().length ? '' : ' open'}><summary>👥 Roommate emails for CC ${ccList().length ? `<span class="muted">(CC: ${esc(cc)})</span>` : '<span class="trk-bad">— add them so the other two are CC’d</span>'}</summary>
+          <div class="bt-row mail-ctl">${BT_PEOPLE.map(n => `<label>${n} <input id="te-${n}" type="email" size="24" value="${esc(te[n] || '')}"></label>`).join('')}<button class="bt-btn" onclick="saveTeamEmails()">Save for everyone</button></div>
+          <div class="bt-hint">Stored in the shared tracker, not on the public page. Whoever is "Sending as" is left off; the other two are CC’d.</div></details>
         <div class="bt-row">
           <button class="bt-btn" onclick="copyTxt(MAIL.map(m => m.to).join(', '), this)">Copy all addresses</button>
-          <button class="bt-btn alt" onclick="copyTxt('To\tSubject\tBody\n' + MAIL.map(m => [m.to, m.subj, m.body.replace(/\s+/g, ' ')].join('\t')).join('\n'), this)">Copy all as sheet (To / Subject / Body)</button>
+          <button class="bt-btn alt" onclick="copyTxt('To\tCC\tSubject\tBody\n' + MAIL.map(m => [m.to, m.cc, m.subj, m.body.replace(/\s+/g, ' ')].join('\t')).join('\n'), this)">Copy all as sheet (To / Subject / Body)</button>
           <span class="bt-hint">Paste the sheet into Google Sheets or Excel for a mail merge.</span>
         </div>
         ${MAIL.map((m, k) => `<div class="mail-card" id="mail-${k}">
           <div class="mail-h"><b>${k + 1}. ${m.l.address}</b> <span class="muted">${m.l.city} · ${fmt(m.l.rent)} · ${esc(m.l.contact.name || '')}</span> ${fitBadge(m.l)} ${trkBadges(m.l)}</div>
           <div class="mail-f"><span class="mail-k">To</span><code>${esc(m.to)}</code><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].to, this)">Copy</button></div>
+          ${m.cc ? `<div class="mail-f"><span class="mail-k">CC</span><code>${esc(m.cc)}</code><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].cc, this)">Copy</button></div>` : ''}
           <div class="mail-f"><span class="mail-k">Subject</span><code>${esc(m.subj)}</code><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].subj, this)">Copy</button></div>
           <div class="mail-f"><span class="mail-k">Body</span><div class="mail-b">${esc(m.body)}</div><button class="bt-btn alt" onclick="copyTxt(MAIL[${k}].body, this)">Copy</button></div>
-          <div class="bt-row"><a class="bt-btn" href="mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subj)}&body=${encodeURIComponent(m.body)}" onclick="trkAdd('${m.l.address}','contacted','[email] ' + MAIL[${k}].body, btRange().start)">✉ Open in mail app (logs it)</a>
+          <div class="bt-row"><a class="bt-btn" href="mailto:${encodeURIComponent(m.to)}?${m.cc ? 'cc=' + encodeURIComponent(m.cc) + '&' : ''}subject=${encodeURIComponent(m.subj)}&body=${encodeURIComponent(m.body)}" onclick="trkAdd('${m.l.address}','contacted','[email] ' + MAIL[${k}].body, btRange().start)">✉ Open in mail app (logs it)</a>
             <button class="bt-btn alt" onclick="trkAdd('${m.l.address}','contacted','[email] ' + MAIL[${k}].body, btRange().start)">✓ Mark as emailed</button></div>
         </div>`).join('') || '<div class="muted" style="padding:12px">Nothing to email with these settings.</div>'}
       </div>`;
