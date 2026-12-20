@@ -1068,11 +1068,17 @@
     }
     function btWhen(v) { const d = new Date(v); if (isNaN(d)) return 'a time that works for you'; return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + ' at ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
     function btMoveTxt() { const v = btGet('moveIn', '2026-12-30'); const d = new Date(v + 'T12:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }).replace(/(\d+)$/, n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th')); }
+    const BT_FULL = { Seth: 'Seth Wechsler', Davis: 'Davis', Austin: 'Austin' };
+    try { if (!localStorage.getItem('mig10')) { localStorage.removeItem('bt_also'); localStorage.setItem('mig10', '1'); } } catch (e) {}
+    function btHi(l) {
+      const n = ((l.contact || {}).name || '').trim();
+      if (!n || /propert|manage|realt|homes|group|leasing|llc|inc\b|team|rent|invest|capital|reside|pm\b|&/i.test(n)) return 'there';
+      return n.split(/\s+/)[0];
+    }
     function btMsg(l) {
-      const party = Math.min(3, Number(btGet('tourN', '2')) || 1), rg = btRange(), mv = btMoveTxt(), also = btGet('also', 'Monday and Tuesday').trim();
-      const W = ['', 'One', 'Two', 'Three'];
-      const who = party >= 3 ? 'All three of us will be touring (all working adults).' : party === 2 ? 'Two of us will be touring, but three of us are renting together (all working adults)—one is currently out of town.' : "I'll be touring, but three of us are renting together (all working adults)—the other two are currently out of town.";
-      return `My roommates and I are interested in renting ${l.address} in ${l.city}.${mv ? ` We'd like to move in on ${mv}.` : ''} Could we tour it ${rg.text}?${also ? ` We're also available on ${also}.` : ''} ${who} If that time doesn't work, what's your next available? Thanks!`;
+      const party = Math.min(3, Number(btGet('tourN', '2')) || 1), rg = btRange(), mv = btMoveTxt(), also = btGet('also', '').trim(), me = btGet('name', 'Seth');
+      const who = party >= 3 ? 'All three of us will be touring (all working adults).' : party === 2 ? 'Two of us will be touring, but three of us would be renting together (all working adults)\u2014one is currently out of town.' : "I'll be touring, but three of us would be renting together (all working adults)\u2014the other two are currently out of town.";
+      return `Hi ${btHi(l)}, this is ${me}.\n\nMy roommates and I are interested in renting ${l.address} in ${l.city}.${mv ? ` We'd like to move in on ${mv}.` : ''} Could we tour it ${rg.text}?${also ? ` We're also available on ${also}.` : ''} ${who} If that time doesn't work, what's your next available? Thanks!\n\nRespectfully,\n\n${BT_FULL[me] || me}`;
     }
     function btRefresh(i) { const l = LISTINGS[i]; const t = document.getElementById('bt-msg'); if (t) t.value = btMsg(l); btLinks(i); }
     function btLinks(i) {
@@ -1100,7 +1106,7 @@
           <span class="bt-hint">of 3 renting</span>
         </div>
         <div class="bt-row"><label>Move-in <input type="date" value="${btGet('moveIn', '2026-12-30')}" oninput="btSet('moveIn', this.value); btRefresh(${i})"></label>
-          <label>Also available <input type="text" size="22" value="${esc(btGet('also', 'Monday and Tuesday'))}" oninput="btSet('also', this.value); btRefresh(${i})"></label></div>
+          <label>Also available (optional) <input type="text" size="22" value="${esc(btGet('also', ''))}" oninput="btSet('also', this.value); btRefresh(${i})"></label></div>
         <textarea id="bt-msg" oninput="btLinks(${i})">${btMsg(l)}</textarea>
         <div class="bt-row">
           ${ph && !hasExt ? `<a id="bt-sms" class="bt-btn" href="#" onclick="trkLogContact(${i},'text')">💬 Text agent</a>` : ''}
@@ -1325,7 +1331,7 @@
           <label>to <input id="bt-to" type="time" step="900" value="${rg.to}" onchange="btSet('to', this.value); renderMail()"></label>
           <label>Touring <input type="number" min="1" max="3" style="width:40px" value="${btGet('tourN', '2')}" onchange="btSet('tourN', this.value); renderMail()"></label> <span class="bt-hint">of 3 renting</span>
           <label>Move-in <input type="date" value="${btGet('moveIn', '2026-12-30')}" onchange="btSet('moveIn', this.value); renderMail()"></label>
-          <label>Also available <input type="text" size="22" value="${esc(btGet('also', 'Monday and Tuesday'))}" onchange="btSet('also', this.value); renderMail()"></label>
+          <label>Also available (optional) <input type="text" size="22" value="${esc(btGet('also', ''))}" onchange="btSet('also', this.value); renderMail()"></label>
         </div>
         <details class="apply"${ccList().length ? '' : ' open'}><summary>👥 Roommate emails for CC ${ccList().length ? `<span class="muted">(CC: ${esc(cc)})</span>` : '<span class="trk-bad">— add them so the other two are CC’d</span>'}</summary>
           <div class="bt-row mail-ctl">${BT_PEOPLE.map(n => `<label>${n} <input id="te-${n}" type="email" size="24" value="${esc(te[n] || '')}"></label>`).join('')}<button class="bt-btn" onclick="saveTeamEmails()">Save for everyone</button></div>
