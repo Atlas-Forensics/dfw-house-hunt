@@ -1046,7 +1046,7 @@
     let lbOpen = false;
 
     function fmt(n) { return "$" + Math.round(n).toLocaleString(); }
-    const AUSTIN_NOW = { min: 39, mi: 22.9, where: "Eldorado Pkwy, McKinney" };
+    const AUSTIN_NOW = { min: 33, mi: 21.9, where: "2800 Glen Hollow Dr, McKinney" };
     function austinSave(l) { const d = AUSTIN_NOW.min - l.austinMin; return d >= 0 ? `saves ${d}m` : `+${-d}m longer`; }
     function austinWeekHrs(l) { return +(((AUSTIN_NOW.min - l.austinMin) * 1.46 * 2 * 5) / 60).toFixed(1); }
 
