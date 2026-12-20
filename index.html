@@ -1035,8 +1035,8 @@
     function btWhen(v) { const d = new Date(v); if (isNaN(d)) return 'a time that works for you'; return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + ' at ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
     function btMsg(l) {
       const c = l.contact || {}; const first = /leasing|office|contact|owner|property|pm\b|group|nomad|mccaw/i.test(c.name || '') ? 'there' : (c.name || 'there').split(' ')[0];
-      const name = btGet('name', 'Seth'), party = btGet('party', '3'), when = document.getElementById('bt-when') ? document.getElementById('bt-when').value : btDefault();
-      return `Hi ${first}, this is ${name}. My roommates and I are interested in renting ${l.address}, ${l.city} (listed at ${fmt(l.rent)}/mo). Could we tour it ${btWhen(when)}? There would be ${party} of us, all working adults. If that time doesn't work, what's your next available? Thanks!`;
+      const name = btGet('name', 'Seth'), party = Number(btGet('tourN', '2')) || 1, renters = Number(btGet('rentN', '3')) || 3, when = document.getElementById('bt-when') ? document.getElementById('bt-when').value : btDefault();
+      return `Hi ${first}, this is ${name}. My roommates and I are interested in renting ${l.address}, ${l.city} (listed at ${fmt(l.rent)}/mo). Could we tour it ${btWhen(when)}? ${party >= renters ? `There would be ${renters} of us touring, all working adults.` : `There would be ${party === 1 ? 'just me' : party + ' of us'} touring, but there are ${renters} of us renting together (all working adults)${renters - party === 1 ? ' — one is currently out of town' : ` — ${renters - party} are currently out of town`}.`} If that time doesn't work, what's your next available? Thanks!`;
     }
     function btRefresh(i) { const l = LISTINGS[i]; const t = document.getElementById('bt-msg'); if (t) t.value = btMsg(l); btLinks(i); }
     function btLinks(i) {
@@ -1058,7 +1058,8 @@
         <div class="bt-row"><b>Tour request</b>
           <input id="bt-when" type="datetime-local" value="${btDefault()}" step="900" oninput="btRefresh(${i})">
           <label>Sending as <select title="Who is sending" onchange="btSet('name', this.value); btRefresh(${i})">${BT_PEOPLE.map(n => `<option${n === btGet('name', 'Seth') ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-          <input type="number" min="1" max="6" style="width:44px" value="${btGet('party', '3')}" title="People touring" oninput="btSet('party', this.value); btRefresh(${i})">
+          <label>Touring <input type="number" min="1" max="6" style="width:40px" value="${btGet('tourN', '2')}" oninput="btSet('tourN', this.value); btRefresh(${i})"></label>
+          <label>Renting <input type="number" min="1" max="6" style="width:40px" value="${btGet('rentN', '3')}" oninput="btSet('rentN', this.value); btRefresh(${i})"></label>
         </div>
         <textarea id="bt-msg" oninput="btLinks(${i})">${btMsg(l)}</textarea>
         <div class="bt-row">
